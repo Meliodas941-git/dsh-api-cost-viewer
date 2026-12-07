@@ -1,0 +1,3 @@
+- insert:
+    - id: api-cost-viewer
+      name: '@local/dsh-api-cost-viewer'

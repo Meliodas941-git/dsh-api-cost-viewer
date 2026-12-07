@@ -1,0 +1,5 @@
+{
+  "nav": "API Cost",
+  "title": "API Cost",
+  "desc": "Show real API spend, token usage and billing rate per model in Settings"
+}

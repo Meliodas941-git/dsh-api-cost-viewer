@@ -1,0 +1,12 @@
+# Changelog
+
+> Times are approximate, estimated from the local development timeline.
+
+- **v1** · 2026-12-08 03:58 · Single-value conversion: what free tokens would cost on a paid tier
+- **v2** · 2026-12-08 04:10 · Conversion matrix (rows = models/free APIs, columns = paid tiers) with totals
+- **v3** · 2026-12-08 05:00 · Two price bases (absolute/reference) + local electricity estimate + configurable price
+- **v4** · 2026-12-08 05:09 · Four pages + five time ranges + real-time power sampling + editable API prices/multipliers
+- **v5** · 2026-12-08 06:04 · Machine power basis (GPU + configurable other) + all 18 tiers
+- **v6** · 2026-12-08 06:16 · Four power sources (GPU / GPU+other / LibreHardwareMonitor / HWiNFO64) with readiness detection
+
+版本记录与插件「概览」页保持一致。

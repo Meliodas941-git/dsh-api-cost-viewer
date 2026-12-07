@@ -1,0 +1,19 @@
+# 本机运行数据（不入库）
+dsh-api-cost-viewer-config.json
+dsh-api-cost-viewer-power.json
+dsh-api-cost-viewer-prices.json
+
+# 依赖与构建产物
+node_modules/
+dist/
+*.tgz
+
+# 日志与临时文件
+*.log
+*.tmp
+_*.mjs
+_*.js
+
+# 编辑器/系统
+.DS_Store
+Thumbs.db
