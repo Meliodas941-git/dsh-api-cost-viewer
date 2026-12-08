@@ -8,5 +8,6 @@
 - **v4** · 2026-12-08 05:09 · Four pages + five time ranges + real-time power sampling + editable API prices/multipliers
 - **v5** · 2026-12-08 06:04 · Machine power basis (GPU + configurable other) + all 18 tiers
 - **v6** · 2026-12-08 06:16 · Four power sources (GPU / GPU+other / LibreHardwareMonitor / HWiNFO64) with readiness detection
+- **v7** · 2026-12-08 08:20 · Per-turn free-savings / electricity badge under each assistant reply (coexists with cost-meter via assistant-actions slot)
 
 版本记录与插件「概览」页保持一致。

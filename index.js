@@ -400,6 +400,58 @@ function summarize(range) {
   }
 }
 
+// 本轮白嫖/电费：按 sessionId 近似取本轮 token（账本无 seq，按 session 近似）
+function turnSummary(sessionId, start, end) {
+  const cfg = readCfg(), userPrices = readPrices()
+  if (!fs.existsSync(LEDGER)) return { ok: false, error: '账本不存在' }
+  let d
+  try { d = JSON.parse(fs.readFileSync(LEDGER, 'utf8')) } catch (e) { return { ok: false, error: e.message } }
+  const all = []
+  for (const day of Object.values(d.days || {})) for (const s of (day.sessions || [])) all.push(s)
+  if (!all.length) return { ok: false, error: '无会话记录' }
+  let sess = sessionId ? all.find(s => s.id === sessionId) : null
+  if (!sess) { all.sort((a, b) => (a.at || 0) - (b.at || 0)); sess = all[all.length - 1] }
+
+  const idx = buildPrices(d), tiers = readTiers()
+  const absOf = t => {
+    const up = userPrices[t.id] || {}
+    if (up.miss != null || up.hit != null || up.out != null) return { miss: up.miss || 0, hit: up.hit || 0, out: up.out || 0 }
+    return tierPrice(t, idx)
+  }
+  // 最便宜档（按 输入+输出 单价近似排序）
+  let cheapest = null, cheapestPrice = null, cheapestVal = Infinity
+  for (const t of tiers) {
+    const p = absOf(t); if (!p) continue
+    const v = (p.miss || 0) + (p.out || 0)
+    if (v > 0 && v < cheapestVal) { cheapestVal = v; cheapest = t; cheapestPrice = p }
+  }
+  const localProviders = new Set(['strata', 'ollma', 'ollama', 'locmod', 'mnn', 'lmstudio'])
+  const usedW = power.machineW != null ? power.machineW : ((power.gpuW != null ? power.gpuW : cfg.defaultPowerW) + (cfg.powerSource === 'gpuOther' ? cfg.otherHardwareW : 0))
+  let freeTokens = 0, localTokens = 0, freeCost = 0, elecCost = 0
+  for (const [full, v] of Object.entries(sess.byProviderModel || {})) {
+    const at = full.indexOf(':'), provider = full.slice(0, at), model = full.slice(at + 1)
+    const inp = v.input || 0, out = v.output || 0, cache = v.cacheRead || 0, tok = inp + out + cache
+    if ((v.costCny || 0) === 0 && tok > 0) {
+      freeTokens += tok
+      if (cheapestPrice) { const c = cost(inp, out, cache, cheapestPrice); if (c != null) freeCost += c }
+    }
+    if (localProviders.has(provider) && tok > 0) {
+      localTokens += tok
+      const speed = speedFromLog(model) || cfg.defaultSpeed
+      elecCost += (tok / speed) / 3600 * usedW / 1000 * cfg.pricePerKwh
+    }
+  }
+  const r4 = n => Math.round(n * 10000) / 10000
+  return {
+    ok: true, approx: true, sessionId: sess.id, hasSeq: !!(start != null && end != null),
+    freeTokens, localTokens,
+    freeCost: freeTokens ? r4(freeCost) : null,
+    elecCost: localTokens ? r4(elecCost) : null,
+    tier: cheapest ? (cheapest.name || cheapest.id) : null,
+    pricePerKwh: cfg.pricePerKwh, machineW: Math.round(usedW),
+  }
+}
+
 function sendJson(res, obj, code) { res.setHeader('Content-Type', 'application/json; charset=utf-8'); if (code) res.statusCode = code; res.end(JSON.stringify(obj)) }
 function readBody(req, cb) { let b = ''; req.on('data', c => { b += c; if (b.length > 8192) req.destroy() }); req.on('end', () => { try { cb(JSON.parse(b || '{}')) } catch (e) { cb(null, e) } }) }
 
@@ -426,6 +478,7 @@ export function apply(ctx) {
         if (u === '/api/cost' || u === '/') { try { sendJson(res, summarize(q.get('range') || 'all')) } catch (e) { sendJson(res, { ok: false, error: String(e), tiers: [], sources: [], matrix: [], totalRow: {}, electricity: [] }) } return }
         if (u === '/api/power') { return sendJson(res, { ok: true, power: { ...power }, wh: { all: powerWh('all'), today: powerWh('today'), session: powerWh('session') } }) }
         if (u === '/api/power/sources') { return probeSources(readCfg(), r => sendJson(res, r)) }
+        if (u === '/api/turn') { try { sendJson(res, turnSummary(q.get('sessionId'), q.get('start') != null ? Number(q.get('start')) : null, q.get('end') != null ? Number(q.get('end')) : null)) } catch (e) { sendJson(res, { ok: false, error: String(e) }) } return }
         res.statusCode = 404; res.end('not found')
       })
       server.on('error', () => {})

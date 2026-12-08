@@ -46,6 +46,7 @@
 - `GET /api/cost?range=session|today|7d|30d|all` — 汇总数据
 - `GET /api/power` — 实时功耗与瓦时累计
 - `GET /api/power/sources` — 四口径就绪状态
+- `GET /api/turn?sessionId=&start=&end=` — 本轮白嫖/电费（按 session 近似）
 - `POST /api/config` — 保存电价/功耗口径等（白名单校验）
 - `POST /api/prices` — 保存自定义单价/倍率
 

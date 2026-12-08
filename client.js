@@ -30,6 +30,7 @@ window.__ModuleLoader__.load({
       'v4 · 12-08 05:09 · 四个页面 + 本次/今日/7天/30天/全部区间 + 实时功耗采样 + API 单价与倍率自定义',
       'v5 · 12-08 06:04 · 整机功耗(GPU+其他硬件可设) + 全部 18 档位收录',
       'v6 · 12-08 06:16 · 功耗四口径自选：仅GPU / GPU+其他 / LibreHardwareMonitor / HWiNFO64，自动检测接口是否就绪',
+      'v7 · 12-08 08:20 · 每轮对话下显示本轮白嫖/本轮电费徽标（挂 assistant-actions，与费用插件共存不冲突）',
     ]
 
     function fmtMoney(n, digits) {
@@ -319,16 +320,66 @@ window.__ModuleLoader__.load({
       )
     }
 
+    // 每轮对话下方的白嫖/电费徽标（与费用插件共存，挂 assistant-actions）
+    function makeTurnBadge(t) {
+      return function TurnBadge(props) {
+        const sid = props?.sessionId || props?.session?.id
+        const start = props?.turn?.start?.seq
+        const end = props?.turn?.end?.seq
+        const [info, setInfo] = useState(null)
+        useEffect(() => {
+          let alive = true
+          let url = '/api/turn'
+          const params = []
+          if (sid) params.push('sessionId=' + encodeURIComponent(sid))
+          if (start != null) params.push('start=' + start)
+          if (end != null) params.push('end=' + end)
+          if (params.length) url += '?' + params.join('&')
+          const load = async () => {
+            for (const port of PORTS) {
+              try {
+                const r = await fetch('http://127.0.0.1:' + port + url, { cache: 'no-store' })
+                const j = await r.json()
+                if (j && j.ok) { if (alive) setInfo(j); return }
+              } catch (e) {}
+            }
+          }
+          load()
+          const timer = setInterval(load, 5000)
+          return () => { alive = false; clearInterval(timer) }
+        }, [sid, start, end])
+        if (!info) return null
+        const bits = []
+        if (info.freeCost != null) bits.push(`${t('turnFree')} ¥${info.freeCost}`)
+        if (info.elecCost != null) bits.push(`${t('turnElec')} ¥${info.elecCost}`)
+        if (!bits.length) return null
+        const mark = info.approx ? `${t('approx')} ` : ''
+        return h('span', {
+          style: {
+            display: 'inline-flex', gap: 6, alignItems: 'center', margin: '2px 4px',
+            padding: '1px 8px', borderRadius: 10, fontSize: 11, opacity: 0.75,
+            background: 'var(--dsw-alias-bg-subtle, rgba(127,127,127,0.12))',
+            color: 'var(--dsw-alias-fg-muted, inherit)',
+          },
+          title: `${info.tier || ''} · ${info.freeTokens || 0}/${info.localTokens || 0} tokens`,
+        }, ...bits.map((b, i) => h('span', { key: i }, mark + b)))
+      }
+    }
+
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, {
-          zh: { nav: '白嫖/电费换算', title: '白嫖/电费换算' }, en: { nav: 'Free/Elec', title: 'Free/Elec' },
+          zh: { nav: '白嫖/电费换算', title: '白嫖/电费换算', turnFree: '本轮白嫖', turnElec: '本轮电费', approx: '约' },
+          en: { nav: 'Free/Elec', title: 'Free/Elec', turnFree: 'Turn free', turnElec: 'Turn power', approx: '~' },
         }), 'api-cost-viewer: locale')
         const t = ctx.locale.bind(NS)
         ctx.slots.inject('settings.section', () => ctx.slots.register({
           name: 'settings.section', id: 'api-cost', order: 90, label: () => t('nav'),
         }, CostApp))
+        ctx.slots.inject('conversation.chat.assistant-actions', () => ctx.slots.register({
+          name: 'conversation.chat.assistant-actions', id: 'api-cost-turn-badge', order: 20,
+        }, makeTurnBadge(t)))
       },
     }
   },
