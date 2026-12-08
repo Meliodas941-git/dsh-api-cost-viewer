@@ -1,6 +1,6 @@
 {
   "name": "dsh-api-cost-viewer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Convert free/local model token usage into the cost of each paid API tier, plus local electricity cost — a DSH settings-page plugin",
   "type": "module",
   "license": "MIT",
