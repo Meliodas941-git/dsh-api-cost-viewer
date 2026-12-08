@@ -94,11 +94,13 @@ The plugin has no separate process; it runs inside DSH and does not add a reside
 - v7 · 2026-12-08 08:20 · Per-turn badge (turn free / turn power), coexisting with the cost-meter plugin
 - v8 · 2026-12-08 08:43 · Cache-hit display added (matrix hit column + badge hit rate)
 - v9 · 2026-12-08 09:15 · Paid turn badge changed to "Paid API · not counted"; precise usage-cache slicing
-- v10 · 2026-12-08 12:00 · Badge reads the authoritative getTurnCost interface + single-port hit, fixing missing badges and slow window switches
-- v11 · 2026-12-08 12:40 · Two-phase electricity formula (prefill + decode), fixing inflated local-model cost
-- v12 · 2026-12-08 13:00 · Local hit rate uses KV streaming basis, approximate values carry `~`
-- v13 · 2026-12-08 13:20 · Hit-rate generalization (KV log → ledger → 0 fallback), provider auto-detected from profile
-- v14 · 2026-12-08 13:35 · Added "Badge Guide" page and "Development Journey"
+- v10 · 2026-12-08 11:50 · Badge reads the authoritative getTurnCost interface (precise slicing from the session log)
+- v11 · 2026-12-08 12:00 · Single-port hit + delayed retry for new replies, fixing missing badges and slow window switches
+- v12 · 2026-12-08 12:40 · Two-phase electricity formula (prefill + decode), fixing inflated local-model cost
+- v13 · 2026-12-08 13:00 · Local hit rate uses KV streaming basis, approximate values carry `~`
+- v14 · 2026-12-08 13:20 · Hit-rate generalization (KV log → ledger → 0 fallback), provider auto-detected from profile
+- v15 · 2026-12-08 13:35 · Added "Badge Guide" page and "Development Journey" in Overview
+- v16 · 2026-12-08 13:48 · Renumbered changelog to match the running version, added Development Journey to README, full release sync
 
 > Timestamps are approximate (estimated from the local development timeline).
 
