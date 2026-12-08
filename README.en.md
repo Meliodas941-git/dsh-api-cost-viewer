@@ -12,7 +12,7 @@ All data is read from the local DSH ledger, auto-adapts to the current machine, 
 
 **Per-turn badge**: under each assistant reply, a small badge shows "Turn free ¥X" (what this turn's free-API tokens would cost on the cheapest paid tier), "Turn power ¥Y" (two-phase estimate: prefill for input + decode for output, real turn duration preferred when available), or "Paid API · not counted" as a marker only. The badge also shows the cache-hit rate (Strata uses KV streaming logs, others use ledger totals; approximate values carry `~`). Registered on the `conversation.chat.turnTail` slot and sliced precisely by "sessionId + turn start/end seq", so each reply is permanently bound to its own turn (switching models never changes history badges), coexisting with the dsh-cost-meter plugin. Classification: model name containing `free` or a rate of 0 → free API; local provider → local model; everything else → paid. Data comes primarily from the cost-meter plugin's authoritative `getTurnCost` interface (reads the session log directly), falling back to usage-cache, then hidden if neither has the turn (no false reports).
 
-A "Free/Elec" section in Settings with four tabs:
+A "Free/Elec" section in Settings with five tabs (including a Badge Guide):
 
 ### Overview
 - Key numbers at a glance (cheapest tier conversion, real measured cost, estimated cost, total free tokens)
