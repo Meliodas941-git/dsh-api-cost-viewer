@@ -10,7 +10,7 @@ All data is read from the local DSH ledger, auto-adapts to the current machine, 
 
 ## Features
 
-**Per-turn badge**: under each assistant reply, a small badge shows "Turn free ¥X" (what this turn's free-API tokens would cost on the cheapest paid tier), "Turn power ¥Y" (this turn's runtime × machine power × electricity price), or "Paid API · N tokens" as a marker only (no cost calculation). The badge also shows the cache-hit rate (unified ledger `cacheRead ÷ total token` basis). Registered on the `conversation.chat.assistant-actions` slot so it coexists with the dsh-cost-meter plugin without overlap. Data is session-approximated (marked "~").
+**Per-turn badge**: under each assistant reply, a small badge shows "Turn free ¥X" (what this turn's free-API tokens would cost on the cheapest paid tier), "Turn power ¥Y" (two-phase estimate: prefill for input + decode for output, real turn duration preferred when available), or "Paid API · not counted" as a marker only. The badge also shows the cache-hit rate (Strata uses KV streaming logs, others use ledger totals; approximate values carry `~`). Registered on the `conversation.chat.turnTail` slot and sliced precisely by "sessionId + turn start/end seq", so each reply is permanently bound to its own turn (switching models never changes history badges), coexisting with the dsh-cost-meter plugin. Classification: model name containing `free` or a rate of 0 → free API; local provider → local model; everything else → paid. Data comes primarily from the cost-meter plugin's authoritative `getTurnCost` interface (reads the session log directly), falling back to usage-cache, then hidden if neither has the turn (no false reports).
 
 A "Free/Elec" section in Settings with four tabs:
 
@@ -91,8 +91,26 @@ The plugin has no separate process; it runs inside DSH and does not add a reside
 - v4 · 2026-12-08 05:09 · Four pages + five time ranges + real-time power sampling + editable API prices/multipliers
 - v5 · 2026-12-08 06:04 · Machine power basis (GPU + configurable other) + all 18 tiers
 - v6 · 2026-12-08 06:16 · Four power sources with readiness detection
+- v7 · 2026-12-08 08:20 · Per-turn badge (turn free / turn power), coexisting with the cost-meter plugin
+- v8 · 2026-12-08 08:43 · Cache-hit display added (matrix hit column + badge hit rate)
+- v9 · 2026-12-08 09:15 · Paid turn badge changed to "Paid API · not counted"; precise usage-cache slicing
+- v10 · 2026-12-08 12:00 · Badge reads the authoritative getTurnCost interface + single-port hit, fixing missing badges and slow window switches
+- v11 · 2026-12-08 12:40 · Two-phase electricity formula (prefill + decode), fixing inflated local-model cost
+- v12 · 2026-12-08 13:00 · Local hit rate uses KV streaming basis, approximate values carry `~`
+- v13 · 2026-12-08 13:20 · Hit-rate generalization (KV log → ledger → 0 fallback), provider auto-detected from profile
+- v14 · 2026-12-08 13:35 · Added "Badge Guide" page and "Development Journey"
 
 > Timestamps are approximate (estimated from the local development timeline).
+
+## Development Journey
+
+A few bumps along the way, with the problems and how they were solved, for anyone who comes after:
+
+- **Badges missing and slow window switches**: initially only the cost-meter plugin's usage-cache was read, but it has an eviction cap and is only generated after a session has been read, so many historical turns had no data; the client also probed 3 ports per badge, getting slower the more you scrolled. Switched to the cost-meter plugin's authoritative `getTurnCost` interface first (reads the session log directly, sliced precisely by sessionId + turn start/end seq), with usage-cache as fallback; single-port hit + delayed retry for new replies. If neither has data, the badge is hidden rather than showing something wrong.
+- **Local electricity inflated ~18x**: initially all input and output tokens were timed at decode speed, treating prefill (reading input/context) as slow generation. Switched to two phases — input at prefill speed, output at decode speed, real turn duration preferred when available.
+- **Local badge hit rate stuck at 0**: the ledger has no per-turn cache record for local models. Added a KV streaming log → ledger total → 0 fallback chain, with `~` on approximate values to honestly distinguish estimates from exact numbers.
+- **Generality**: no hard-coded engine names — local providers are auto-detected from the profile's baseURL, and the hit rate uses a general ledger basis, so other models/engines display fine too.
+- **Methodology lesson**: a few times "verified with simulated data" still turned out wrong in practice; only adding a diagnostic endpoint and testing the real running state revealed the true root cause — local simulation alone is not enough, you must verify the live state.
 
 ## License
 

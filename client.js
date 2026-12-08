@@ -7,6 +7,7 @@ window.__ModuleLoader__.load({
 
     const NS = 'api-cost'
     const PORTS = [18237, 18238, 18239]
+    let hitPort = null  // 记住命中的端口，避免每条徽标都试3个端口导致切窗口卡顿
     const RANGES = [
       { id: 'session', label: '本次' }, { id: 'today', label: '今日' },
       { id: '7d', label: '7天' }, { id: '30d', label: '30天' }, { id: 'all', label: '全部' },
@@ -14,6 +15,7 @@ window.__ModuleLoader__.load({
     const TABS = [
       { id: 'overview', label: '概览' }, { id: 'matrix', label: '白嫖/电费换算' },
       { id: 'power', label: '电费对比' }, { id: 'prices', label: '价格设置' },
+      { id: 'badge', label: '徽标说明' },
     ]
     const POWER_SOURCES = [
       { id: 'gpu', label: '仅 GPU' }, { id: 'gpuOther', label: 'GPU+其他硬件' },
@@ -32,6 +34,12 @@ window.__ModuleLoader__.load({
       'v6 · 12-08 06:16 · 功耗四口径自选：仅GPU / GPU+其他 / LibreHardwareMonitor / HWiNFO64，自动检测接口是否就绪',
       'v7 · 12-08 08:20 · 每轮对话下显示本轮白嫖/本轮电费徽标（挂 assistant-actions，与费用插件共存不冲突）',
       'v8 · 12-08 08:43 · 缓存命中纳入显示（矩阵命中列+徽标命中率，统一用账本 cacheRead 口径）',
+      'v9 · 12-08 09:15 · 付费轮徽标改为「付费API·不计算」+ 概览补数据来源依赖说明 + 本轮改用 usage-cache 精确切片',
+      'v10 · 12-08 12:00 · 徽标改走费用插件权威接口 getTurnCost（从会话日志精确切 turn，历史徽标也能显示）+ 单端口命中，切窗口不再卡',
+      'v11 · 12-08 12:40 · 电费改两阶段公式（prefill 读输入 + decode 生成输出分开算），35b 虚高降约 18 倍',
+      'v12 · 12-08 13:00 · 本地命中率改用 KV streaming 口径，非本轮精确值带「~」标记',
+      'v13 · 12-08 13:20 · 命中率通用化（KV 日志→账本→0 兜底，适配所有引擎），本地 provider 从 profile 自动识别',
+      'v14 · 12-08 13:35 · 新增「徽标说明」页，迭代日志补齐',
     ]
 
     function fmtMoney(n, digits) {
@@ -192,9 +200,61 @@ window.__ModuleLoader__.load({
         h('div', { style: s.note }, '只读账本、不联网、数据全部留在本机。'),
       )
 
+      // 数据来源与依赖说明
+      const depCard = h('div', { style: s.box },
+        h('h3', { style: { ...s.h3, marginTop: 0 } }, '数据来源与依赖'),
+        h('div', { style: s.note }, '本插件的数据来自 dsh-cost-meter（第三方插件，作者 Han-1413141，MIT 许可），账本 ledger.json 与本轮切片用的 usage-cache 都由它产出维护。没装它，本插件就没有数据来源。'),
+        h('div', { style: s.note },
+          '仓库：',
+          h('a', { href: 'https://github.com/Han-1413141/dsh-cost-meter', target: '_blank', style: { color: '#4ec27f', marginLeft: 6 } }, 'Han-1413141/dsh-cost-meter')
+        ),
+        h('div', { style: s.note }, '换算与电费对比是本插件自己的算法，和费用插件显示的本轮费用互不干扰，两者在对话下方共存。'),
+      )
+
       // ---- 页面内容 ----
       let content
-      if (loading) content = h('p', { style: s.intro }, '正在读取账本…')
+      // 徽标说明是纯静态页，不依赖账本数据，放最前保证服务未启动时也能看
+      if (tab === 'badge') {
+        content = h('div', null,
+          h('h2', { style: s.h2 }, '对话徽标说明'),
+          h('div', { style: s.intro }, '徽标出现在每条 assistant 回复下方，说明这一轮用的模型是怎么计费或换算的。只看这一轮，切换模型或窗口都不会变。'),
+
+          h('h3', { style: s.h3 }, '三种徽标'),
+          h('div', { style: s.box },
+            h('div', { style: { ...s.note, fontWeight: 600, opacity: 0.8 } }, '免费 API → 本轮白嫖 ¥X · 命中Y%'),
+            h('div', { style: s.note }, '把本轮消耗的 token，按最便宜的付费档单价换算成「如果这是付费 API 要花多少钱」。命中 Y% 是缓存命中占比。显示 ¥0 不一定是没消耗，也可能是换算结果为 0 或该模型没配付费价。')
+          ),
+          h('div', { style: s.box },
+            h('div', { style: { ...s.note, fontWeight: 600, opacity: 0.8 } }, '本地模型 → 本轮电费 ¥Y · 命中Z%'),
+            h('div', { style: s.note }, '按两阶段算推理时长再乘整机功耗与电价：prefill（读入你的输入和上下文）+ decode（生成回复）。有 turn 的真实起止时间时优先用真实时长，取不到才用日志速度估算，所以是接近真实的估值。')
+          ),
+          h('div', { style: s.box },
+            h('div', { style: { ...s.note, fontWeight: 600, opacity: 0.8 } }, '付费 API → 付费API · 不计算'),
+            h('div', { style: s.note }, '这一轮已按真实单价计费，插件不做换算，只标明它是付费调用。')
+          ),
+
+          h('h3', { style: s.h3 }, '命中率与「~」标记'),
+          h('div', { style: s.box },
+            h('div', { style: s.note }, '命中率 = 缓存读取 token ÷ 本轮总 token，表示有多少输入是从缓存读的。'),
+            h('div', { style: s.note }, '命中率后面带「~」表示这是近似值，不是本轮精确值：Strata 用 KV streaming 日志最近一次读数（日志没有时间戳，无法对应到单轮）；其他引擎用账本里该模型的汇总命中率（账本没有逐轮本地记录）。'),
+            h('div', { style: s.note }, '显示 0 表示这个引擎不向账本报告缓存数据（如 ollama / locmod / m-seek），不是插件算错。')
+          ),
+
+          h('h3', { style: s.h3 }, '为什么每条徽标固定不变'),
+          h('div', { style: s.box },
+            h('div', { style: s.note }, '徽标按「会话 ID + 本轮起止 seq」精确取数，所以切换模型或来回翻窗口时，每条都保留它当时那一轮的模型与数值，不会串台。'),
+            h('div', { style: s.note }, '数据优先来自费用插件的权威接口 getTurnCost（直接读会话日志），取不到才回退本机 usage-cache；两者都没有就不显示，不拿别的轮次乱填。'),
+            h('div', { style: s.note }, '新回复结算落盘后，最新那条徽标会自动出现（有短暂延迟重试兜底）。')
+          ),
+
+          h('h3', { style: s.h3 }, '鼠标悬停看详情'),
+          h('div', { style: s.box },
+            h('div', { style: s.note }, '把鼠标停在徽标上，会显示版本、数据来源、provider:model、分类、三类 token 分布、命中 token 明细。'),
+            h('div', { style: s.note }, '徽标是估算参考，准确的消费金额以费用插件显示的本轮费用为准。')
+          )
+        )
+      }
+      else if (loading) content = h('p', { style: s.intro }, '正在读取账本…')
       else if (error) content = h('div', { style: s.err }, error)
       else if (!data || !data.ok) content = h('div', { style: s.err }, (data && data.error) || '无数据')
       else if (tab === 'overview') {
@@ -217,9 +277,20 @@ window.__ModuleLoader__.load({
           sourceRow,
           preciseCard,
           resourceCard,
+          depCard,
           h('h3', { style: s.h3 }, '功能'),
           h('div', { style: s.intro },
-            '把本机本地模型和免费 API 消耗的 token，按各家收费 API 的单价换算成"若付费会花多少钱"，并估算本地电费做对比。数据全部读自本机账本，自动适配当前电脑的配置。'),
+            '把本机本地模型和免费 API 消耗的 token，按各家收费 API 的单价换算成"若付费会花多少钱"，并估算本地电费做对比。数据全部读自本机账本，自动适配当前电脑的配置。',
+            h('div', { style: s.note }, '每条回复下方徽标的含义与近似口径，见 ',
+              h('a', { href: '#', onClick: e => { e.preventDefault(); setTab('badge') }, style: { color: '#4ec27f', cursor: 'pointer' } }, '「徽标说明」页'))),
+          h('h3', { style: s.h3 }, '实现历程'),
+          h('div', { style: s.box },
+            h('div', { style: s.note }, '徽标一度不显示、切窗口还卡：根因是只读了费用插件不完整的缓存（有淘汰上限、只在读过该会话时才生成）。改成优先调费用插件的权威接口直接读会话日志，按「会话ID+本轮起止seq」精确切片；取不到才回退缓存，再没有就不显示。同时改为单端口命中 + 新回复延迟重试，卡顿和串台一并解决。'),
+            h('div', { style: s.note }, '本地模型电费虚高约 18 倍：根因是把输入和输出 token 全按 decode（生成）速度算时长，把 prefill（读输入/上下文）当成了慢速生成。改成两阶段——输入按 prefill 速度、输出按 decode 速度，有 turn 真实起止时间时优先用真实时长。'),
+            h('div', { style: s.note }, '本地徽标命中率恒为 0：账本没有本地模型的逐轮缓存记录。改成 KV streaming 日志 → 账本汇总 → 0 的兜底链，近似值带「~」标注，诚实区分精确值与估算。'),
+            h('div', { style: s.note }, '通用性：不硬编码引擎名，本地 provider 从 profile 的 baseURL 自动识别，命中率走账本通用口径，别的模型/引擎也能正常显示。'),
+            h('div', { style: s.note }, '走过的弯路：有几次「验证通过但实际还是不对」，最后靠加诊断端点实测运行态才定位到真正根因——光靠模拟数据验证不够。')
+          ),
           h('h3', { style: s.h3 }, '迭代日志'),
           ...CHANGELOG.map(c => h('div', { key: c, style: s.note }, c)),
         )
@@ -324,41 +395,47 @@ window.__ModuleLoader__.load({
       )
     }
 
-    // 每轮对话下方的白嫖/电费徽标（与费用插件共存，挂 assistant-actions）
+    // 每条回复下方的白嫖/电费徽标（挂 turnTail，每条消息自带 turn.start/end.seq，固定不随切换模型变）
     function makeTurnBadge(t) {
       return function TurnBadge(props) {
         const sid = props?.sessionId || props?.session?.id
-        const start = props?.turn?.start?.seq
-        const end = props?.turn?.end?.seq
+        const turn = props?.turn
+        const start = turn?.start?.seq
+        const end = turn?.end?.seq
         const [info, setInfo] = useState(null)
         useEffect(() => {
+          setInfo(null)
+          // turnTail 一定带 start/end，缺一不显示，绝不取"最近一轮"兜底
+          if (!sid || start == null || end == null) return
           let alive = true
-          let url = '/api/turn'
-          const params = []
-          if (sid) params.push('sessionId=' + encodeURIComponent(sid))
-          if (start != null) params.push('start=' + start)
-          if (end != null) params.push('end=' + end)
-          if (params.length) url += '?' + params.join('&')
-          const load = async () => {
-            for (const port of PORTS) {
+          const url = '/api/turn?sessionId=' + encodeURIComponent(sid) + '&start=' + start + '&end=' + end
+          const fetchOnce = async () => {
+            // 命中过的端口直接用，避免每条徽标试3个端口导致切窗口卡顿
+            const order = hitPort != null ? [hitPort, ...PORTS.filter(p => p !== hitPort)] : PORTS
+            for (const port of order) {
               try {
                 const r = await fetch('http://127.0.0.1:' + port + url, { cache: 'no-store' })
                 const j = await r.json()
-                if (j && j.ok) { if (alive) setInfo(j); return }
+                if (j && j.ok) { hitPort = port; if (alive) setInfo(j); return true }
               } catch (e) {}
             }
+            return false
+          }
+          const load = async () => {
+            const got = await fetchOnce()
+            // 新回复可能日志尚未落盘，延迟重试一次，让最新徽标自动出现（等同刷新一次）
+            if (!got && alive) setTimeout(async () => { if (alive) await fetchOnce() }, 2000)
           }
           load()
-          const timer = setInterval(load, 5000)
-          return () => { alive = false; clearInterval(timer) }
+          return () => { alive = false }
         }, [sid, start, end])
         if (!info) return null
+        // 只按当前这一轮的单一 kind 渲染一个徽标，切换模型不串台
         const bits = []
-        if (info.freeCost != null) bits.push(`${t('turnFree')} ¥${info.freeCost} · ${t('hit')}${info.freeHitRate ?? 0}%`)
-        if (info.elecCost != null) bits.push(`${t('turnElec')} ¥${info.elecCost} · ${t('hit')}${info.localHitRate ?? 0}%`)
-        if (info.paidTokens > 0) bits.push(`${t('paid')} · ${fmtTok(info.paidTokens)} tokens`)
+        if (info.kind === 'free' && info.freeCost != null) bits.push(`${t('turnFree')} ¥${info.freeCost} · ${t('hit')}${info.freeHitRate ?? 0}%`)
+        else if (info.kind === 'local' && info.elecCost != null) bits.push(`${t('turnElec')} ¥${info.elecCost} · ${t('hit')}${info.localHitRate ?? 0}%${info.localHitFromLog ? '~' : ''}`)
+        else if (info.kind === 'paid') bits.push(`${t('paid')} · ${t('notCalc')}`)
         if (!bits.length) return null
-        const mark = info.approx ? `${t('approx')} ` : ''
         return h('span', {
           style: {
             display: 'inline-flex', gap: 6, alignItems: 'center', margin: '2px 4px',
@@ -366,8 +443,8 @@ window.__ModuleLoader__.load({
             background: 'var(--dsw-alias-bg-subtle, rgba(127,127,127,0.12))',
             color: 'var(--dsw-alias-fg-muted, inherit)',
           },
-          title: `${info.tier || ''} · 免费${info.freeTokens || 0}/本地${info.localTokens || 0}/付费${info.paidTokens || 0} tokens · ${t('hit')} ${info.freeCacheTokens || 0}/${info.localCacheTokens || 0}`,
-        }, ...bits.map((b, i) => h('span', { key: i }, mark + b)))
+          title: `v16 · ${info.source || ''} · ${info.provider || ''}:${info.model || ''} · ${info.kind || ''} · 免费${info.freeTokens || 0}/本地${info.localTokens || 0}/付费${info.paidTokens || 0} tokens · ${t('hit')} ${info.freeCacheTokens || 0}/${info.localCacheTokens || 0}${info.turn != null ? ' · turn' + info.turn : ''}`,
+        }, ...bits.map((b, i) => h('span', { key: i }, b)))
       }
     }
 
@@ -375,15 +452,15 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, {
-          zh: { nav: '白嫖/电费换算', title: '白嫖/电费换算', turnFree: '本轮白嫖', turnElec: '本轮电费', paid: '付费API', approx: '约', hit: '命中' },
-          en: { nav: 'Free/Elec', title: 'Free/Elec', turnFree: 'Turn free', turnElec: 'Turn power', paid: 'Paid API', approx: '~', hit: 'hit' },
+          zh: { nav: '白嫖/电费换算', title: '白嫖/电费换算', turnFree: '本轮白嫖', turnElec: '本轮电费', paid: '付费API', notCalc: '不计算', approx: '约', hit: '命中' },
+          en: { nav: 'Free/Elec', title: 'Free/Elec', turnFree: 'Turn free', turnElec: 'Turn power', paid: 'Paid API', notCalc: 'not counted', approx: '~', hit: 'hit' },
         }), 'api-cost-viewer: locale')
         const t = ctx.locale.bind(NS)
         ctx.slots.inject('settings.section', () => ctx.slots.register({
           name: 'settings.section', id: 'api-cost', order: 90, label: () => t('nav'),
         }, CostApp))
-        ctx.slots.inject('conversation.chat.assistant-actions', () => ctx.slots.register({
-          name: 'conversation.chat.assistant-actions', id: 'api-cost-turn-badge', order: 20,
+        ctx.slots.inject('conversation.chat.turnTail', () => ctx.slots.register({
+          name: 'conversation.chat.turnTail', id: 'api-cost-turn-badge', order: 20, select: X => X,
         }, makeTurnBadge(t)))
       },
     }
