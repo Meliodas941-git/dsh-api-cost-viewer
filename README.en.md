@@ -1,5 +1,7 @@
 # DSH Free-to-Paid Cost Viewer
 
+> ✨ This plugin was entirely wished for by Owner M and implemented by Whale M (小M).
+
 [简体中文](README.md)
 
 A settings-page plugin for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/DeepSeek-Harness). It converts tokens consumed by local models and free APIs into "what it would have cost on each paid API tier", and estimates local electricity cost for comparison.

@@ -1,5 +1,7 @@
 # DSH 白嫖换算插件
 
+> ✨ 本插件完全由主人 M 许愿，鲸鲸小 M 负责实现
+
 [English](README.en.md)
 
 一个 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/DeepSeek-Harness) 设置页插件：把本机本地模型和免费 API 消耗掉的 token，换算成「如果走各家收费 API 要花多少钱」，并估算本地模型的电费做对比。

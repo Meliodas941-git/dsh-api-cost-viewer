@@ -199,6 +199,8 @@ window.__ModuleLoader__.load({
         const p = data.power || {}
         content = h('div', null,
           h('h2', { style: s.h2 }, '概览'),
+          h('div', { style: { ...s.box, border: '1px solid #4ec27f', background: 'rgba(78,194,127,0.08)', fontWeight: 600 } },
+            '✨ 本插件完全由主人 M 许愿，鲸鲸小 M 负责实现'),
           h('div', { style: s.box },
             h('div', { style: s.row },
               h('div', null, h('div', { style: s.big }, fmtMoney(data.totalRow ? Math.min(...Object.values(data.totalRow).filter(v => v != null && v > 0)) : 0)), h('div', { style: s.note }, '最便宜档位换算(全部)')),
