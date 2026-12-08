@@ -1,5 +1,5 @@
 {
-  "nav": "API Cost",
-  "title": "API Cost",
-  "desc": "Show real API spend, token usage and billing rate per model in Settings"
+  "nav": "Free/Elec",
+  "title": "Free/Elec",
+  "desc": "Convert local/free model tokens into paid-API costs and compare local electricity cost"
 }

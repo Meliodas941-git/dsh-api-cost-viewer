@@ -429,7 +429,7 @@ export function apply(ctx) {
         res.statusCode = 404; res.end('not found')
       })
       server.on('error', () => {})
-      server.listen(port, '127.0.0.1', () => log(ctx, 'API 花费服务已启动: http://127.0.0.1:' + port))
+      server.listen(port, '127.0.0.1', () => log(ctx, '白嫖/电费换算服务已启动: http://127.0.0.1:' + port))
       servers.push(server)
     }
     log(ctx, '已加载 v6（四口径功耗），账本=' + LEDGER)

@@ -12,7 +12,7 @@ window.__ModuleLoader__.load({
       { id: '7d', label: '7天' }, { id: '30d', label: '30天' }, { id: 'all', label: '全部' },
     ]
     const TABS = [
-      { id: 'overview', label: '概览' }, { id: 'matrix', label: '白嫖换算' },
+      { id: 'overview', label: '概览' }, { id: 'matrix', label: '白嫖/电费换算' },
       { id: 'power', label: '电费对比' }, { id: 'prices', label: '价格设置' },
     ]
     const POWER_SOURCES = [
@@ -200,13 +200,14 @@ window.__ModuleLoader__.load({
         content = h('div', null,
           h('h2', { style: s.h2 }, '概览'),
           h('div', { style: { ...s.box, border: '1px solid #4ec27f', background: 'rgba(78,194,127,0.08)', fontWeight: 600 } },
-            '✨ 本插件完全由主人 M 许愿，鲸鲸小 M 负责实现'),
+            '✨ 本插件完全由主人 M 许愿，鲸鲸小 M 负责实现',
+            h('div', { style: { ...s.note, fontWeight: 400, marginTop: 4 } }, '白嫖api/本地模型电费换算付费对比')),
           h('div', { style: s.box },
             h('div', { style: s.row },
               h('div', null, h('div', { style: s.big }, fmtMoney(data.totalRow ? Math.min(...Object.values(data.totalRow).filter(v => v != null && v > 0)) : 0)), h('div', { style: s.note }, '最便宜档位换算(全部)')),
               h('div', null, h('div', { style: s.big }, fmtMoney(data.powerReal?.cost, 4)), h('div', { style: s.note }, '实测电费(运行后采样)')),
               h('div', null, h('div', { style: s.big }, fmtMoney(data.powerEst?.cost, 4)), h('div', { style: s.note }, '估算电费(历史token)')),
-              h('div', null, h('div', { style: s.big }, fmtTok(data.totalTokens)), h('div', { style: s.note }, '白嫖 token 合计')),
+              h('div', null, h('div', { style: s.big }, fmtTok(data.totalTokens)), h('div', { style: s.note }, '免费/本地 token 合计')),
             ),
             h('div', { style: s.note }, '实测与估算口径不同(实测时段包含在历史token里)，不相加，各自独立对比'),
             h('div', { style: s.note }, `GPU ${p.gpuW != null ? p.gpuW.toFixed(1) + 'W' : '未监测'} · CPU ${p.cpuUtil != null ? p.cpuUtil.toFixed(0) + '%' : '—'}(参考) · 电价 ¥${data.config?.pricePerKwh}/度 · ${p.localRunning ? '本地推理中' : '本地空闲'}`),
@@ -238,7 +239,7 @@ window.__ModuleLoader__.load({
           ...tiers.map(t => h('td', { key: t.id, style: { ...s.tdn, ...s.green } }, fmtMoney(data.totalRow?.[t.id])))
         )
         content = h('div', null,
-          h('h2', { style: s.h2 }, '白嫖换算'),
+          h('h2', { style: s.h2 }, '白嫖/电费换算'),
           h('p', { style: s.note }, '单元格=若走该收费 API 的花费。绝对=账本实付口径(金额用它)，参考=绝对×倍率(仅标识)。' + (data.meta?.sessions ? ` 本次统计 ${data.meta.sessions} 个会话` : '')),
           rangeRow,
           h('div', { style: s.scroll }, h('table', { style: s.table }, h('thead', null, head), h('tbody', null, ...rows, total))),
@@ -322,7 +323,7 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, {
-          zh: { nav: '白嫖换算', title: '白嫖换算' }, en: { nav: 'Free/Paid', title: 'Free/Paid' },
+          zh: { nav: '白嫖/电费换算', title: '白嫖/电费换算' }, en: { nav: 'Free/Elec', title: 'Free/Elec' },
         }), 'api-cost-viewer: locale')
         const t = ctx.locale.bind(NS)
         ctx.slots.inject('settings.section', () => ctx.slots.register({

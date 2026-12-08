@@ -1,4 +1,4 @@
-# DSH Free-to-Paid Cost Viewer
+# Free API / Local Model Electricity → Paid Cost Comparison
 
 > ✨ This plugin was entirely wished for by Owner M and implemented by Whale M (小M).
 
@@ -10,14 +10,14 @@ All data is read from the local DSH ledger, auto-adapts to the current machine, 
 
 ## Features
 
-A "Free→Paid" section in Settings with four tabs:
+A "Free/Elec" section in Settings with four tabs:
 
 ### Overview
 - Key numbers at a glance (cheapest tier conversion, real measured cost, estimated cost, total free tokens)
 - Power source selector (4 options)
 - Notes on enabling more accurate electricity cost, resource usage, and changelog
 
-### Free→Paid
+### Free/Elec
 - Conversion matrix: rows = local models / free APIs, columns = paid tiers; each cell = cost if routed through that API
 - Two price bases per column: `Absolute` (the ledger's actual price, used for amounts) and `Reference` (absolute × multiplier, label only)
 - Covers every paid tier in the ledger (including multiplier-0 free tiers, marked "free tier")
