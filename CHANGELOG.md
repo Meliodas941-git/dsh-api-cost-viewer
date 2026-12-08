@@ -9,5 +9,6 @@
 - **v5** · 2026-12-08 06:04 · Machine power basis (GPU + configurable other) + all 18 tiers
 - **v6** · 2026-12-08 06:16 · Four power sources (GPU / GPU+other / LibreHardwareMonitor / HWiNFO64) with readiness detection
 - **v7** · 2026-12-08 08:20 · Per-turn free-savings / electricity badge under each assistant reply (coexists with cost-meter via assistant-actions slot)
+- **v8** · 2026-12-08 08:43 · Cache-hit rate shown in matrix and per-turn badge (unified ledger cacheRead basis); paid tiers shown as a marker without cost calculation
 
 版本记录与插件「概览」页保持一致。

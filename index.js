@@ -347,8 +347,9 @@ function summarize(range) {
 
   const idx = buildPrices(d)
   const { agg, meta } = sliceRange(d, range)
+  const hr = (cache, tok) => tok > 0 ? Math.round(cache / tok * 1000) / 10 : 0
   const sources = Object.values(agg).filter(r => r.cost === 0 && (r.input + r.output + r.cache) > 0)
-    .map(r => ({ ...r, tokens: r.input + r.output + r.cache })).sort((a, b) => b.tokens - a.tokens)
+    .map(r => ({ ...r, tokens: r.input + r.output + r.cache, hitRate: hr(r.cache, r.input + r.output + r.cache) })).sort((a, b) => b.tokens - a.tokens)
 
   const tierMeta = tiers.map(t => {
     const up = userPrices[t.id] || {}
@@ -392,6 +393,7 @@ function summarize(range) {
     matrix: matrix.map(m => ({ sourceId: m.sourceId, cells: Object.fromEntries(Object.entries(m.cells).map(([k, v]) => [k, round(v)])) })),
     totalRow: Object.fromEntries(Object.entries(totalRow).map(([k, v]) => [k, round(v)])),
     totalTokens: tot.input + tot.output + tot.cache,
+    totalHitRate: hr(tot.cache, tot.input + tot.output + tot.cache),
     power: { ...power, gpuW, otherHardwareW: cfg.otherHardwareW, machineW: usedW, usedW, localRunning: power.localRunning, sourceName: cfg.powerSource, counting: '仅推理中累计' },
     electricity,
     powerReal: { wh: Math.round(realWh * 100) / 100, cost: realCost, savedByTier: savedReal },
@@ -427,24 +429,28 @@ function turnSummary(sessionId, start, end) {
   }
   const localProviders = new Set(['strata', 'ollma', 'ollama', 'locmod', 'mnn', 'lmstudio'])
   const usedW = power.machineW != null ? power.machineW : ((power.gpuW != null ? power.gpuW : cfg.defaultPowerW) + (cfg.powerSource === 'gpuOther' ? cfg.otherHardwareW : 0))
-  let freeTokens = 0, localTokens = 0, freeCost = 0, elecCost = 0
+  let freeTokens = 0, localTokens = 0, paidTokens = 0, freeCost = 0, elecCost = 0, freeCache = 0, localCache = 0
   for (const [full, v] of Object.entries(sess.byProviderModel || {})) {
     const at = full.indexOf(':'), provider = full.slice(0, at), model = full.slice(at + 1)
     const inp = v.input || 0, out = v.output || 0, cache = v.cacheRead || 0, tok = inp + out + cache
     if ((v.costCny || 0) === 0 && tok > 0) {
-      freeTokens += tok
+      freeTokens += tok; freeCache += cache
       if (cheapestPrice) { const c = cost(inp, out, cache, cheapestPrice); if (c != null) freeCost += c }
     }
+    if ((v.costCny || 0) > 0 && tok > 0) paidTokens += tok
     if (localProviders.has(provider) && tok > 0) {
-      localTokens += tok
+      localTokens += tok; localCache += cache
       const speed = speedFromLog(model) || cfg.defaultSpeed
       elecCost += (tok / speed) / 3600 * usedW / 1000 * cfg.pricePerKwh
     }
   }
   const r4 = n => Math.round(n * 10000) / 10000
+  const hr2 = (c, t) => t > 0 ? Math.round(c / t * 1000) / 10 : 0
   return {
     ok: true, approx: true, sessionId: sess.id, hasSeq: !!(start != null && end != null),
-    freeTokens, localTokens,
+    freeTokens, localTokens, paidTokens, hasPaid: paidTokens > 0,
+    freeCacheTokens: freeCache, localCacheTokens: localCache,
+    freeHitRate: hr2(freeCache, freeTokens), localHitRate: hr2(localCache, localTokens),
     freeCost: freeTokens ? r4(freeCost) : null,
     elecCost: localTokens ? r4(elecCost) : null,
     tier: cheapest ? (cheapest.name || cheapest.id) : null,

@@ -10,7 +10,7 @@ All data is read from the local DSH ledger, auto-adapts to the current machine, 
 
 ## Features
 
-**Per-turn badge**: under each assistant reply, a small badge shows "Turn free ¥X" (what this turn's free-API tokens would cost on the cheapest paid tier) or "Turn power ¥Y" (this turn's runtime × machine power × electricity price). Registered on the `conversation.chat.assistant-actions` slot so it coexists with the dsh-cost-meter plugin without overlap. Data is session-approximated (marked "~").
+**Per-turn badge**: under each assistant reply, a small badge shows "Turn free ¥X" (what this turn's free-API tokens would cost on the cheapest paid tier), "Turn power ¥Y" (this turn's runtime × machine power × electricity price), or "Paid API · N tokens" as a marker only (no cost calculation). The badge also shows the cache-hit rate (unified ledger `cacheRead ÷ total token` basis). Registered on the `conversation.chat.assistant-actions` slot so it coexists with the dsh-cost-meter plugin without overlap. Data is session-approximated (marked "~").
 
 A "Free/Elec" section in Settings with four tabs:
 

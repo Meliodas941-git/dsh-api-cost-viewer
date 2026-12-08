@@ -10,7 +10,7 @@
 
 ## 功能
 
-**每轮对话徽标**：每条 assistant 回复下方显示一个小徽标——本轮用了免费 API 就显示「本轮白嫖 ¥X」（本轮 token 若走最便宜付费档要花的钱），用了本地模型就显示「本轮电费 ¥Y」（本轮运行时长 × 整机功耗 × 电价）。挂 `conversation.chat.assistant-actions` 插槽，与 dsh-cost-meter 费用插件共存、互不遮挡。数据按 session 近似（标"约"）。
+**每轮对话徽标**：每条 assistant 回复下方显示一个小徽标——本轮用了免费 API 就显示「本轮白嫖 ¥X」（本轮 token 若走最便宜付费档要花的钱），用了本地模型就显示「本轮电费 ¥Y」（本轮运行时长 × 整机功耗 × 电价），付费 API 则只显示「付费API · N tokens」标记（不计算金额）。徽标同时显示缓存命中率（统一按账本 `cacheRead ÷ 总token` 口径）。挂 `conversation.chat.assistant-actions` 插槽，与 dsh-cost-meter 费用插件共存、互不遮挡。数据按 session 近似（标"约"）。
 
 设置页里新增一个「白嫖/电费换算」分区，四个页面：
 

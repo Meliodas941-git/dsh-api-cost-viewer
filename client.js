@@ -31,6 +31,7 @@ window.__ModuleLoader__.load({
       'v5 · 12-08 06:04 · 整机功耗(GPU+其他硬件可设) + 全部 18 档位收录',
       'v6 · 12-08 06:16 · 功耗四口径自选：仅GPU / GPU+其他 / LibreHardwareMonitor / HWiNFO64，自动检测接口是否就绪',
       'v7 · 12-08 08:20 · 每轮对话下显示本轮白嫖/本轮电费徽标（挂 assistant-actions，与费用插件共存不冲突）',
+      'v8 · 12-08 08:43 · 缓存命中纳入显示（矩阵命中列+徽标命中率，统一用账本 cacheRead 口径）',
     ]
 
     function fmtMoney(n, digits) {
@@ -227,16 +228,19 @@ window.__ModuleLoader__.load({
         const cellById = {}; for (const m of (data.matrix || [])) cellById[m.sourceId] = m.cells
         const head = h('tr', null,
           h('th', { style: s.th }, '免费/本地源'), h('th', { style: { ...s.th, ...s.num } }, 'Token'),
+          h('th', { style: { ...s.th, ...s.num } }, '命中'),
           ...tiers.map(t => h('th', { key: t.id, style: { ...s.th, ...s.num } },
             t.name + ' ×' + t.rate + (t.free ? ' (免费档)' : ''), h('span', { style: s.sub }, '绝对 ' + priceStr(t.absPrice)), h('span', { style: s.sub }, '参考 ' + priceStr(t.ratePrice))
           )))
         const rows = (data.sources || []).map(src => h('tr', { key: src.id },
           h('td', { style: s.td }, String(src.model).slice(0, 36), h('span', { style: s.tag }, ['strata','ollma','ollama','locmod','mnn'].includes(src.provider) ? '本地' : '免费')),
           h('td', { style: s.tdn }, fmtTok(src.tokens)),
+          h('td', { style: s.tdn }, `${src.hitRate ?? 0}%`, h('span', { style: s.sub }, fmtTok(src.cache || 0))),
           ...tiers.map(t => h('td', { key: t.id, style: { ...s.tdn, ...(cellById[src.id]?.[t.id] == null ? s.dim : s.green) } }, fmtMoney(cellById[src.id]?.[t.id])))
         ))
         const total = h('tr', { style: s.total },
           h('td', { style: s.td }, `全部合计 · ${data.meta?.label || ''}`), h('td', { style: s.tdn }, fmtTok(data.totalTokens)),
+          h('td', { style: s.tdn }, `${data.totalHitRate ?? 0}%`),
           ...tiers.map(t => h('td', { key: t.id, style: { ...s.tdn, ...s.green } }, fmtMoney(data.totalRow?.[t.id])))
         )
         content = h('div', null,
@@ -350,8 +354,9 @@ window.__ModuleLoader__.load({
         }, [sid, start, end])
         if (!info) return null
         const bits = []
-        if (info.freeCost != null) bits.push(`${t('turnFree')} ¥${info.freeCost}`)
-        if (info.elecCost != null) bits.push(`${t('turnElec')} ¥${info.elecCost}`)
+        if (info.freeCost != null) bits.push(`${t('turnFree')} ¥${info.freeCost} · ${t('hit')}${info.freeHitRate ?? 0}%`)
+        if (info.elecCost != null) bits.push(`${t('turnElec')} ¥${info.elecCost} · ${t('hit')}${info.localHitRate ?? 0}%`)
+        if (info.paidTokens > 0) bits.push(`${t('paid')} · ${fmtTok(info.paidTokens)} tokens`)
         if (!bits.length) return null
         const mark = info.approx ? `${t('approx')} ` : ''
         return h('span', {
@@ -361,7 +366,7 @@ window.__ModuleLoader__.load({
             background: 'var(--dsw-alias-bg-subtle, rgba(127,127,127,0.12))',
             color: 'var(--dsw-alias-fg-muted, inherit)',
           },
-          title: `${info.tier || ''} · ${info.freeTokens || 0}/${info.localTokens || 0} tokens`,
+          title: `${info.tier || ''} · 免费${info.freeTokens || 0}/本地${info.localTokens || 0}/付费${info.paidTokens || 0} tokens · ${t('hit')} ${info.freeCacheTokens || 0}/${info.localCacheTokens || 0}`,
         }, ...bits.map((b, i) => h('span', { key: i }, mark + b)))
       }
     }
@@ -370,8 +375,8 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, {
-          zh: { nav: '白嫖/电费换算', title: '白嫖/电费换算', turnFree: '本轮白嫖', turnElec: '本轮电费', approx: '约' },
-          en: { nav: 'Free/Elec', title: 'Free/Elec', turnFree: 'Turn free', turnElec: 'Turn power', approx: '~' },
+          zh: { nav: '白嫖/电费换算', title: '白嫖/电费换算', turnFree: '本轮白嫖', turnElec: '本轮电费', paid: '付费API', approx: '约', hit: '命中' },
+          en: { nav: 'Free/Elec', title: 'Free/Elec', turnFree: 'Turn free', turnElec: 'Turn power', paid: 'Paid API', approx: '~', hit: 'hit' },
         }), 'api-cost-viewer: locale')
         const t = ctx.locale.bind(NS)
         ctx.slots.inject('settings.section', () => ctx.slots.register({
