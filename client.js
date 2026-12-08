@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: '@local/dsh-api-cost-viewer',
+  id: 'dsh-api-cost-viewer',
   factory(require) {
     const React = require('react')
     const h = React.createElement

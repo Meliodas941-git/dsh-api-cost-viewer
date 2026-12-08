@@ -1,16 +1,25 @@
 {
   "name": "dsh-api-cost-viewer",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Convert free/local model token usage into the cost of each paid API tier, plus local electricity cost — a DSH settings-page plugin",
   "type": "module",
   "license": "MIT",
-  "keywords": ["dsh", "deepseek-harness", "plugin", "cost", "token", "electricity"],
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "plugin",
+    "cost",
+    "token",
+    "electricity"
+  ],
   "homepage": "https://github.com/Meliodas941-git/dsh-api-cost-viewer#readme",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Meliodas941-git/dsh-api-cost-viewer.git"
   },
-  "bugs": { "url": "https://github.com/Meliodas941-git/dsh-api-cost-viewer/issues" },
+  "bugs": {
+    "url": "https://github.com/Meliodas941-git/dsh-api-cost-viewer/issues"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -30,11 +39,15 @@
     "LICENSE"
   ],
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
       "immediately": true,
-      "inject": ["@deepseek-ai/dsh-client-ui-settings"]
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
     }
   }
 }
